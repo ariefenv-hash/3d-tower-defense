@@ -40,7 +40,13 @@
 
     get lv() { return this.def.levels[this.level]; }
     get gain() { return this.type === 'prism' ? this.lv.gain : 1; }
-    get upCost() { return this.def.levels[this.level + 1] ? this.def.levels[this.level + 1].upCost : null; }
+    /* 升级费用＝当前条目的 upCost（数据语义：每级携带「升入下一级」的费用，末级 null=满级）。
+       原实现误读 levels[level+1].upCost：三系塔永远升不到 Lv3（末级属性成死数据），
+       且 Lv2 时面板同时出现「升级 → …」与「已满级」的自相矛盾。 */
+    get upCost() {
+      const cur = this.def.levels[this.level];
+      return cur ? cur.upCost : null;
+    }
     get sellValue() { return Math.round(this.spent * C.BUILD.sellRefund); }
 
     _buildMesh() {

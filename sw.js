@@ -5,7 +5,7 @@
  * ===================================================== */
 'use strict';
 
-var CACHE = 'prism-echo-v5';
+var CACHE = 'prism-echo-v6';
 var CORE = [
   './',
   './index.html',

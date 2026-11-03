@@ -183,7 +183,7 @@
       this.el.coreNum.textContent = `${Math.max(0, g.coreHp)} / ${g.coreMax}`;
     }
 
-    onRunStart(seed) {
+    onRunStart(seed, resumed) {
       this.el.hudTop.classList.remove('hidden');
       this.el.relicBar.classList.remove('hidden');
       this.el.buildBar.classList.remove('hidden');
@@ -195,13 +195,27 @@
       this._renderWaveDots();
       this.hideModal();
       this.refresh();
-      this.toast(`新星图已展开 · 卷号 ${seed.toString(16).toUpperCase()}`);
+      this.toast(resumed
+        ? `手卷已续 · 第 ${this.game.wave + 1} 波前夜 · 卷号 ${seed.toString(16).toUpperCase()}`
+        : `新星图已展开 · 卷号 ${seed.toString(16).toUpperCase()}`);
       if (U.isCoarse()) {
         setTimeout(() => this.toast('单指拖动转卷 · 双指开合缩放 · 轻点布防'), 700);
         // 移动浏览器（非 PWA 全屏）：导航栏会占掉一截视口，提示可安装主屏获得完整体验
         if (!U.isStandalone()) {
           setTimeout(() => this.toast('「添加到主屏」可全屏游玩', 'gold'), 2600);
         }
+      }
+    }
+
+    /* ---------- 续卷：恢复 HUD + 重挂遗物印匣 ---------- */
+    onResume(game) {
+      this.onRunStart(game.seed, true);
+      this.onBuildPhase();
+      // 按拾取史重挂印匣：残页重复拾取经 addRelicIcon 自动合并计数
+      const all = PE.relics.RELICS.concat(PE.relics.FRAGMENTS);
+      for (const id of (game.relicPicks || [])) {
+        const r = all.find(x => x.id === id);
+        if (r) this.addRelicIcon(r);
       }
     }
 
@@ -399,6 +413,11 @@
           + (sv.bestKills ? ` · 单局歼灭 ${sv.bestKills}` : '')
           + (sv.wins ? ` · 通关 ${sv.wins} 次` : '') + `</div>`
         : '';
+      // 对局存档：有未完卷时提供「续卷」（存档点＝备战期，见 game.js 对局存档段）
+      const run = PE.loadRunSave();
+      const runHtml = run
+        ? `<button id="btn-resume-run" class="btn-primary btn-big">续卷 · ${run.endless ? '无尽' : ''}第 ${run.wave + 1} 波前</button>`
+        : '';
       this.el.modal.innerHTML = `
         <div class="modal-inner">
           <div class="menu-frame ink-panel corner">
@@ -440,13 +459,24 @@
                   <p>某些星兽不畏光路——纯光阵会翻船，学会混编霜塔与脉冲炮。</p>
                 </div>
               </div>
-              <button id="btn-start-run" class="btn-primary btn-big">启 卷</button>
-              <div class="menu-tip">十五波攻防 · 守住星核 · 通关后可入无尽长夜</div>
+              ${runHtml}
+              <button id="btn-start-run" class="${run ? 'btn-ghost' : 'btn-primary btn-big'}">${run ? '启新卷' : '启 卷'}</button>
+              <div class="menu-tip">${run ? '上局手卷已收入书阁 · 随时可续' : '十五波攻防 · 守住星核 · 通关后可入无尽长夜'}</div>
               ${recordHtml}
             </div>
           </div>
         </div>`;
       this.el.modal.classList.remove('hidden');
+      const btnResume = document.getElementById('btn-resume-run');
+      if (btnResume) {
+        btnResume.addEventListener('click', () => {
+          PE.sfx.unlock();
+          PE.sfx.click();
+          const snap = PE.loadRunSave();
+          if (snap) this.game.resumeRun(snap);
+          else this.showMenu();  // 存档已被清（如另一页刚好打完）：兑底重建菜单
+        });
+      }
       document.getElementById('btn-start-run').addEventListener('click', () => {
         PE.sfx.unlock();
         PE.sfx.click();

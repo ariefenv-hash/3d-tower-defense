@@ -24,11 +24,18 @@
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (e) { /* 静默 */ }
   };
 
+  /** 本地日期串 YYYY-MM-DD（每日试炼种子源；随本地时区零点换日，非 UTC） */
+  PE.localDateStr = function () {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
+      + '-' + String(d.getDate()).padStart(2, '0');
+  };
+
   /* ============ 对局存档（中途续卷） ============
    * 存档点＝备战阶段：开局、每次布防/升级/回收、每进入备战期（拾遗后/无尽续卷）时刷新；
    * 波次进行中不落盘——关页最多回退到最近一次备战期，该波重打且奖励不重复。
-   * 星图由 seed 重建：game.rng 只被 map 生成/装饰消耗，waves/relics 等全用 Math.random，
-   * 同 seed 必得同图；遗物只存拾取史，效果经由 mods 快照直还，绝不再 apply（防二次叠乘）。
+   * 星图由 seed 重建：game.rng 只被 map 生成/装饰消耗，waves/relics 等普通模式全用
+   * Math.random，同 seed 必得同图；每日试炼局（daily）waves/relics 改走 game.rng 种子流（同日同序列）。
    * localStorage 不可用时全部静默兑底（与元存档同策）。 */
   const RUN_KEY = 'prism-echo-runsave-v1';
   PE.loadRunSave = function () {
@@ -53,6 +60,7 @@
       seed: g.seed >>> 0,
       wave: g.wave,
       endless: g.endless,
+      daily: g.daily || null,   // 每日试炼标记随快照直还（续卷保日期种子与系数）
       energy: Math.round(g.energy),
       coreHp: g.coreHp,
       coreMax: g.coreMax,
@@ -180,6 +188,7 @@
       this.time = 0;
       this.map = null;
       this.rng = Math.random;
+      this.daily = null;   // 每日试炼：{date, goldMul, waveSkip}（非每日恒为 null）
 
       // 暂停 / 倍速（对局控制）
       this.paused = false;
@@ -197,10 +206,10 @@
     }
 
     _resetRun() {
-      this.energy = C.BUILD.startEnergy;
+      this.energy = Math.floor(C.BUILD.startEnergy * (this.daily ? this.daily.goldMul : 1));
       this.coreMax = C.CORE.maxHp;
       this.coreHp = this.coreMax;
-      this.wave = 0;
+      this.wave = this.daily ? this.daily.waveSkip : 0;
       this.buildCountdown = null;
       this.selected = null;
       this.buildType = null;
@@ -248,7 +257,8 @@
     }
 
     /* ---------- 开局 / 重开 ---------- */
-    startRun() {
+    startRun(opts) {
+      opts = opts || {};
       // 清场
       if (this.map) { this.map.dispose(); this.map = null; } // 旧星图：移出场景并释放（防叠加/泄漏）
       for (const t of this.towers) t.dispose();
@@ -261,10 +271,14 @@
       this.fx.clear();
       this.ownedRelics = new Set();
       this.stats = { kills: 0, waves: 0, built: 0, relicCount: 0, leaked: 0 };
+      // 每日试炼：同日恒定答卷——seed = FNV-1a(YYYY-MM-DD)，星图/波次/遗物共享同一种子流
+      this.daily = opts.daily
+        ? { date: PE.localDateStr(), goldMul: C.DAILY.goldMul, waveSkip: C.DAILY.waveSkip }
+        : null;
       this._resetRun();
 
-      // 每局新的随机地图（Roguelike：程序化生成）
-      const seed = U.randSeed();
+      // 每局新的随机地图（Roguelike：程序化生成；每日试炼局由日期种子驱动，同日同图同卷）
+      const seed = this.daily ? U.hashDate(this.daily.date) : U.randSeed();
       this.seed = seed;             // 存档重建星图的凭据（map 消耗 rng 的序列由它唯一决定）
       this.rng = U.makeRng(seed);
       this.map = new PE.GameMap(this.scene.scene, this.rng);
@@ -317,6 +331,10 @@
       if (this.wave >= C.MAX_WAVE && !this.endless) {
         const s = PE.loadSave();
         s.wins = (s.wins || 0) + 1;
+        if (this.daily) {         // 每日魁首归档：dailyDone[YYYY-MM-DD] = true（菜单徽章消费）
+          s.dailyDone = s.dailyDone || {};
+          s.dailyDone[this.daily.date] = true;
+        }
         PE.writeSave(s);
         PE.clearRunSave();          // 本卷已完结：清续卷存档，防「续卷」复活已通关的局
         this._recordKills();
@@ -380,6 +398,7 @@
       this.fx.clear();
       this.ownedRelics = new Set();
       this.stats = { kills: 0, waves: 0, built: 0, relicCount: 0, leaked: 0 };
+      this.daily = save.daily || null;   // 每日续卷：日期种子与系数随快照直还（须先于 _resetRun）
       this._resetRun();
 
       // 星图重建：同 seed 必得同图（路径/能量格/岩石逐格一致）

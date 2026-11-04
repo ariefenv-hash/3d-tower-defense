@@ -418,6 +418,12 @@
       const runHtml = run
         ? `<button id="btn-resume-run" class="btn-primary btn-big">续卷 · ${run.endless ? '无尽' : ''}第 ${run.wave + 1} 波前</button>`
         : '';
+      // 每日试炼：日期徽章入口（同日恒定答卷；dailyDone 归档见 game.js 通关分支）
+      const today = PE.localDateStr();
+      const dailyDone = !!(sv.dailyDone && sv.dailyDone[today]);
+      const dailyHtml = `
+        <button id="btn-daily-run" class="btn-ghost">${dailyDone ? '每日试炼 · 今日已魁 · 可再战' : '每日试炼 · ' + today}</button>
+        <div class="menu-tip">同日同卷：星图 / 遗物 / 波次皆由日期播种 · 初始能量 −10% · 第 2 波开局</div>`;
       this.el.modal.innerHTML = `
         <div class="modal-inner">
           <div class="menu-frame ink-panel corner">
@@ -460,6 +466,7 @@
                 </div>
               </div>
               ${runHtml}
+              ${dailyHtml}
               <button id="btn-start-run" class="${run ? 'btn-ghost' : 'btn-primary btn-big'}">${run ? '启新卷' : '启 卷'}</button>
               <div class="menu-tip">${run ? '上局手卷已收入书阁 · 随时可续' : '十五波攻防 · 守住星核 · 通关后可入无尽长夜'}</div>
               ${recordHtml}
@@ -481,6 +488,11 @@
         PE.sfx.unlock();
         PE.sfx.click();
         this.game.startRun();
+      });
+      document.getElementById('btn-daily-run').addEventListener('click', () => {
+        PE.sfx.unlock();
+        PE.sfx.click();
+        this.game.startRun({ daily: true });   // 每日试炼：日期种子开局（同日恒定答卷）
       });
     }
 

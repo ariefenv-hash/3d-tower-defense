@@ -113,6 +113,8 @@
      *  池子不足（无尽后期 18 遗物拾尽）时，以可无限重拾的星屑残页补齐，
      *  保证返回值永远 ≥ min(n, 残页数) 张，杜绝空三选一导致的流程锁死。 */
     offer(game, n) {
+      // 每日试炼：抽卡走 game.rng 种子流（同日同序列）；普通模式维持 Math.random
+      const rnd = game && game.daily ? game.rng : null;
       const owned = game.ownedRelics;
       const avail = RELICS.filter(r => !owned.has(r.id) && (!r.can || r.can(game.mods)));
       const out = [];
@@ -121,7 +123,7 @@
         // 按 tier 权重抽取
         let total = 0;
         for (const r of pool) total += TIER_W[r.tier];
-        let roll = Math.random() * total;
+        let roll = (rnd ? rnd() : Math.random()) * total;
         let pick = pool[0];
         for (const r of pool) { roll -= TIER_W[r.tier]; if (roll <= 0) { pick = r; break; } }
         out.push(pick);
@@ -130,10 +132,10 @@
       // 星屑残页补齐：先去重抽（4 种 ≥ 3 张需求），不够再随机重复（兑底）
       const frags = FRAGMENTS.slice();
       while (out.length < n && frags.length) {
-        out.push(frags.splice(Math.floor(Math.random() * frags.length), 1)[0]);
+        out.push(frags.splice(Math.floor((rnd ? rnd() : Math.random()) * frags.length), 1)[0]);
       }
       while (out.length < n) {
-        out.push(FRAGMENTS[Math.floor(Math.random() * FRAGMENTS.length)]);
+        out.push(FRAGMENTS[Math.floor((rnd ? rnd() : Math.random()) * FRAGMENTS.length)]);
       }
       return out;
     }

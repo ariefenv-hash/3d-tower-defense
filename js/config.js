@@ -6,7 +6,7 @@
   window.PE = window.PE || {};
 
   PE.CONFIG = {
-    VERSION: '1.2.0',
+    VERSION: '1.3.0',
 
     GRID: { COLS: 13, ROWS: 9, CELL: 1.2 },
 
@@ -111,6 +111,14 @@
     ENDLESS: {
       hpGrowth: 0.24,   // 每波额外 +24% HP
       budget: w => 14 + (w - 15) * 2.2
+    },
+
+    /* ---------- 每日试炼（日期种子肉鸽卷） ----------
+     * seed = FNV-1a(本地 YYYY-MM-DD)：同日恒定答卷，跨日自动换卷；
+     * 星图 / 波次 / 遗物共享同一 game.rng 种子流；普通模式手感零变化（Math.random 路径未动） */
+    DAILY: {
+      goldMul: 0.9,   // 初始能量 −10%
+      waveSkip: 1     // 从第 2 波开局（首波跳过）
     }
   };
 })();

@@ -44,6 +44,16 @@
     },
     randSeed() { return (Math.random() * 0xFFFFFFFF) >>> 0; },
 
+    /** FNV-1a 32bit — 字符串→种子（每日试炼：hashDate('YYYY-MM-DD') 同日恒定、跨日变化） */
+    hashDate(str) {
+      let h = 0x811c9dc5;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 0x01000193);
+      }
+      return h >>> 0;
+    },
+
     clamp(v, min, max) { return v < min ? min : (v > max ? max : v); },
     lerp(a, b, t) { return a + (b - a) * t; },
     dist2D(ax, az, bx, bz) { const dx = ax - bx, dz = az - bz; return Math.sqrt(dx * dx + dz * dz); },
